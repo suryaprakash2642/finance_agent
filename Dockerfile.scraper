@@ -1,0 +1,83 @@
+# Scraper Lambda - Optimized for size
+# Multi-stage build to minimize final image
+
+# Stage 1: Builder for Chrome and dependencies
+FROM python:3.11-slim AS builder
+
+WORKDIR /build
+
+# Install Chrome and ChromeDriver in builder stage
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends wget unzip ca-certificates && \
+    # Download Chrome headless-shell (lightweight)
+    wget -q https://storage.googleapis.com/chrome-for-testing-public/131.0.6778.85/linux64/chrome-headless-shell-linux64.zip && \
+    unzip chrome-headless-shell-linux64.zip && \
+    mv chrome-headless-shell-linux64 chrome && \
+    # Download ChromeDriver
+    wget -q https://storage.googleapis.com/chrome-for-testing-public/131.0.6778.85/linux64/chromedriver-linux64.zip && \
+    unzip chromedriver-linux64.zip && \
+    mv chromedriver-linux64/chromedriver . && \
+    rm -rf *.zip chromedriver-linux64
+
+# Install Python packages to a specific directory
+COPY requirements.scraper.txt .
+RUN pip install --no-cache-dir --target=/build/python-packages -r requirements.scraper.txt awslambdaric
+
+# Stage 2: Final slim image
+FROM python:3.11-slim
+
+WORKDIR /var/task
+
+# Install ONLY essential Chrome runtime dependencies (minimal set)
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends \
+    libnss3 \
+    libnspr4 \
+    libatk1.0-0 \
+    libatk-bridge2.0-0 \
+    libcups2 \
+    libdrm2 \
+    libxkbcommon0 \
+    libxcomposite1 \
+    libxdamage1 \
+    libxfixes3 \
+    libxrandr2 \
+    libgbm1 \
+    libasound2 \
+    libpango-1.0-0 \
+    libcairo2 \
+    curl && \
+    # Download RIE
+    curl -sL -o /usr/local/bin/aws-lambda-rie https://github.com/aws/aws-lambda-runtime-interface-emulator/releases/latest/download/aws-lambda-rie && \
+    chmod +x /usr/local/bin/aws-lambda-rie && \
+    # Cleanup
+    apt-get remove -y curl && \
+    apt-get autoremove -y && \
+    apt-get clean && \
+    rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*
+
+# Copy Chrome and ChromeDriver from builder
+COPY --from=builder /build/chrome /opt/chrome
+COPY --from=builder /build/chromedriver /opt/chromedriver
+RUN chmod +x /opt/chrome/chrome-headless-shell /opt/chromedriver
+
+# Copy Python packages from builder
+COPY --from=builder /build/python-packages /var/task/packages
+ENV PYTHONPATH=/var/task/packages
+
+# Set Chrome environment variables
+ENV CHROME_BIN=/opt/chrome/chrome-headless-shell
+ENV CHROMEDRIVER_PATH=/opt/chromedriver
+
+# Copy only required application files
+COPY WebScraper.py DataPipeline_MongoDB.py scraper_lambda_handler.py ./
+
+# Create entrypoint script
+RUN printf '#!/bin/bash\n\
+    if [ -z "$AWS_LAMBDA_RUNTIME_API" ]; then\n\
+    exec /usr/local/bin/aws-lambda-rie python -m awslambdaric scraper_lambda_handler.handler\n\
+    else\n\
+    exec python -m awslambdaric scraper_lambda_handler.handler\n\
+    fi\n' > /var/task/entrypoint.sh && chmod +x /var/task/entrypoint.sh
+
+ENTRYPOINT ["/var/task/entrypoint.sh"]

@@ -9,6 +9,4 @@ __pycache__
 .coverage
 requirements 1.txt
 crisil_scraper (1).py
-DataPipeline_MongoDB.py
-WebScraper.py
 india_ratings_scraper (1).py

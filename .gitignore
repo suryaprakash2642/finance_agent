@@ -1,0 +1,14 @@
+.venv
+.env
+webscraped_Data
+reports
+documentation
+output
+__pycache__
+.DS_Store
+.coverage
+requirements 1.txt
+crisil_scraper (1).py
+DataPipeline_MongoDB.py
+WebScraper.py
+india_ratings_scraper (1).py

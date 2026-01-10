@@ -1,0 +1,14 @@
+# Finance Agent v2 - Dependencies
+# Epic 1: Blackboard Foundation
+
+# Core dependencies
+pydantic>=2.5.0
+python-dateutil>=2.8.2
+requests>=2.31.0
+python-dotenv>=1.0.0
+pymongo>=4.6.0
+dnspython>=2.4.0
+
+# Testing
+pytest>=7.4.0
+pytest-cov>=4.1.0

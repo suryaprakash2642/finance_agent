@@ -5,9 +5,11 @@ Provides endpoints to run financial analysis in parallel.
 """
 
 import asyncio
+import os
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
+import tempfile
 from typing import Any, Dict, List, Optional, Union
 from uuid import uuid4
 
@@ -65,7 +67,6 @@ class AnalysisRequest(BaseModel):
                 "company_name": "BHEL",
                 "input_data": None,
                 "input_file": None
-
             }
         }
 
@@ -183,8 +184,11 @@ def run_single_analysis(
             debate_result=debate_result
         )
         
-        # Save report locally
-        reports_dir = Path(__file__).parent / "reports"
+        # Save report locally - use /tmp in Lambda (read-only filesystem)
+        if os.environ.get('AWS_LAMBDA_FUNCTION_NAME'):
+            reports_dir = Path(tempfile.gettempdir()) / "reports"
+        else:
+            reports_dir = Path(__file__).parent / "reports"
         reports_dir.mkdir(exist_ok=True)
         file_prefix = f"{company}_{analysis_type}_{run_id}".replace(" ", "_").lower()
         md_path = reports_dir / f"{file_prefix}.md"

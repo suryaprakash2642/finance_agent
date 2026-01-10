@@ -1467,8 +1467,12 @@ def run_analysis_for_file(input_data: Union[str, dict], analysis_type: str, llm:
         "timeline": [to_safe_dict(t) for t in timeline]
     }
 
-    # Save Markdown report locally
-    reports_dir = Path(__file__).parent / "reports"
+    # Save Markdown report locally - use /tmp in Lambda (read-only filesystem)
+    if os.environ.get('AWS_LAMBDA_FUNCTION_NAME'):
+        import tempfile
+        reports_dir = Path(tempfile.gettempdir()) / "reports"
+    else:
+        reports_dir = Path(__file__).parent / "reports"
     reports_dir.mkdir(exist_ok=True)
     
     file_prefix = f"{company}_{analysis_type}_{run_id}".replace(" ", "_").lower()

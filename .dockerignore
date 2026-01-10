@@ -1,0 +1,54 @@
+# Ignore git
+.git
+.gitignore
+
+# Virtual environments
+.venv
+venv
+env
+
+# Environment files (secrets)
+.env
+
+# IDE
+.idea
+.vscode
+*.swp
+*.swo
+
+# Python cache
+__pycache__
+*.pyc
+*.pyo
+*.pyd
+.Python
+
+# Test files
+tests/
+.coverage
+.pytest_cache
+htmlcov
+
+# Documentation
+documentation/
+*.md
+!requirements.txt
+
+# Data directories (large files)
+webscraped_Data/
+reports/
+output/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Development scripts
+*.bat
+*.sh
+!entrypoint.sh
+
+# Temporary files
+*.tmp
+*.temp
+*.log

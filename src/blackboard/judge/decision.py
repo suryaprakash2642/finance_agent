@@ -63,6 +63,11 @@ class JudgeDecisionBuilder:
         benchmark_available: bool = True,
         facts: Dict[str, Any] = None,
         hypotheses: List[Dict[str, Any]] = None,
+        # NEW: Accept pre-computed scores when DebateResult not available
+        computed_score: float = None,
+        computed_confidence: float = None,
+        computed_state: "ConsensusState" = None,
+        computed_manual_review: bool = None,
     ):
         """
         Initialize decision builder.
@@ -77,6 +82,10 @@ class JudgeDecisionBuilder:
             benchmark_available: Whether benchmarks are available
             facts: Key facts for thesis generation
             hypotheses: Hypotheses for thesis generation
+            computed_score: Pre-computed composite score (0-100)
+            computed_confidence: Pre-computed composite confidence (0-1)
+            computed_state: Pre-computed consensus state
+            computed_manual_review: Pre-computed manual review flag
         """
         self.run_id = run_id
         self.debate_result = debate_result
@@ -87,6 +96,11 @@ class JudgeDecisionBuilder:
         self.benchmark_available = benchmark_available
         self.facts = facts or {}
         self.hypotheses = hypotheses or []
+        # Store pre-computed scores
+        self.computed_score = computed_score
+        self.computed_confidence = computed_confidence
+        self.computed_state = computed_state
+        self.computed_manual_review = computed_manual_review
     
     def build_decision(
         self,
@@ -107,14 +121,21 @@ class JudgeDecisionBuilder:
         Returns:
             Complete JudgeDecision
         """
-        # Extract scores from debate result
+        # Extract scores from debate result OR pre-computed values
         if self.debate_result:
+            # Priority 1: Use DebateResult if available
             score = self.debate_result.composite_score
             confidence = self.debate_result.composite_confidence
             state = self.debate_result.consensus_state
             manual_review = self.debate_result.manual_review_required
+        elif self.computed_score is not None:
+            # Priority 2: Use pre-computed scores from pipeline
+            score = self.computed_score
+            confidence = self.computed_confidence if self.computed_confidence is not None else 0.5
+            state = self.computed_state if self.computed_state is not None else ConsensusState.UNRESOLVED
+            manual_review = self.computed_manual_review if self.computed_manual_review is not None else True
         else:
-            # Default values if no debate result
+            # Priority 3: Default values (fallback)
             score = 50.0
             confidence = 0.5
             state = ConsensusState.UNRESOLVED
@@ -230,8 +251,9 @@ class JudgeDecisionBuilder:
         
         Story 6.1: Required conviction section.
         
-        Logic:
-        - HIGH: score >= 80 AND confidence >= 0.8 AND CONSENSUS
+        Logic (with gradient):
+        - HIGH: (score >= 90 AND confidence >= 0.7 AND CONSENSUS) OR
+                (score >= 80 AND confidence >= 0.8 AND CONSENSUS)
         - MEDIUM: score 50-79 OR lower confidence
         - LOW: score 20-49 OR significant issues
         - VERY_LOW: score < 20 OR UNRESOLVED with low confidence
@@ -245,8 +267,14 @@ class JudgeDecisionBuilder:
         if score < 50:
             return ConvictionLevel.LOW
         
-        if score >= 80 and confidence >= 0.8 and state == ConsensusState.CONSENSUS:
-            return ConvictionLevel.HIGH
+        # Gradient for HIGH conviction:
+        # Very high scores (>= 90) need lower confidence threshold (0.7)
+        # High scores (>= 80) need standard confidence threshold (0.8)
+        if state == ConsensusState.CONSENSUS:
+            if score >= 90 and confidence >= 0.7:
+                return ConvictionLevel.HIGH
+            if score >= 80 and confidence >= 0.8:
+                return ConvictionLevel.HIGH
         
         return ConvictionLevel.MEDIUM
     

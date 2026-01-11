@@ -284,7 +284,7 @@ Your task is to generate hypotheses about a company's financial health based on 
 For each hypothesis:
 1. State a clear, specific claim about the company's financial position
 2. Assign a confidence score (0.0-1.0) based on the evidence strength
-3. List which metrics support your hypothesis (use the exact metric keys from the METRICS section as evidence)
+3. List which metrics support your hypothesis
 
 Focus on:
 - Leverage risk (debt-to-equity, debt-to-EBITDA)
@@ -303,7 +303,7 @@ Respond in JSON format:
     {{
       "claim": "Your hypothesis statement",
       "confidence": 0.75,
-      "evidence": ["metric_key_1", "metric_key_2"],
+      "evidence": ["metric1", "metric2"],
       "reasoning": "Brief explanation of your reasoning"
     }}
   ]
@@ -377,7 +377,6 @@ The critic has challenged your hypotheses. Your task is to:
 3. Defend claims where you believe the critique is incorrect
 4. Adjust confidence levels appropriately
 5. You may withdraw a hypothesis if the critique is too strong
-6. When listing 'evidence', use the exact metric keys from the 'KEY METRICS' section.
 
 Be intellectually honest - acknowledge valid critiques and revise accordingly."""
 
@@ -398,7 +397,7 @@ Respond in JSON format with your REFINED hypotheses:
     {{
       "claim": "Your refined hypothesis statement (may be unchanged, modified, or withdrawn)",
       "confidence": 0.75,
-      "evidence": ["metric_key_1", "metric_key_2"],
+      "evidence": ["metric1", "metric2"],
       "reasoning": "Brief explanation of how you responded to the critique",
       "status": "maintained|refined|withdrawn"
     }}

@@ -19,26 +19,31 @@ This script demonstrates the complete flow through all implemented EPICs:
 
 import json
 import os
-import sys
+import argparse
 import glob
 from pathlib import Path
-
-# Ensure the directory containing this script is in the python path
-sys.path.append(os.path.dirname(os.path.abspath(__file__)))
-
-from mongodb_connections import get_company_data, save_analysis_report
-import argparse
-
 from datetime import datetime, timezone
 from uuid import uuid4
-from typing import Dict, List, Any, Optional, Union
+from typing import Dict, List, Any, Union
 from dataclasses import dataclass, field
+
+# MongoDB imports (optional)
+try:
+    from mongodb_connections import get_company_data, save_analysis_report
+    HAS_MONGODB = True
+except ImportError:
+    HAS_MONGODB = False
+    def get_company_data(company): return None
+    def save_analysis_report(doc): return False
 
 # Import transformers
 from src.blackboard.transformer import transform_input_to_pipeline_format  # Legacy/Debt
 from src.transformers.liquidity_transformer import transform_for_liquidity_analysis
 from src.transformers.qoe_transformer import transform_for_qoe_analysis
 from src.transformers.asset_transformer import transform_for_asset_analysis
+
+# Import scoring modules
+from src.scoring import DebtScorer, LiquidityScorer, QoEScorer, AssetScorer, ScoringResult
 
 # Import configuration
 from configs import base_config
@@ -94,8 +99,8 @@ class RoundMetrics:
 
 
 @dataclass
-class DebateResult:
-    """Result from multi-round adversarial debate."""
+class LocalDebateResult:
+    """Result from multi-round adversarial debate (local dataclass)."""
     final_hypotheses: List[Dict[str, Any]]
     final_attacks: List[Dict[str, Any]]
     llm_hypotheses: List[Dict[str, Any]]
@@ -148,10 +153,9 @@ def print_blackboard_state(event_store: InMemoryEventStore, run_id: str):
         attacks = event_store.query_lane(run_id, LaneType.ATTACKS)
         resolutions = event_store.query_lane(run_id, LaneType.RESOLUTIONS)
         
+        lane_counts["facts"] = len(facts)
         lane_counts["hypotheses"] = len(hypotheses)
-        attacks = event_store.query_lane(run_id, LaneType.ATTACKS)
         lane_counts["attacks"] = len(attacks)
-        resolutions = event_store.query_lane(run_id, LaneType.RESOLUTIONS)
         lane_counts["resolutions"] = len(resolutions)
         
         total = sum(lane_counts.values())
@@ -531,7 +535,7 @@ def run_debate_loop(
     convergence_threshold: float = 0.70,
     gap_threshold: float = 30.0,
     stagnation_threshold: float = 0.05
-) -> DebateResult:
+) -> LocalDebateResult:
     """
     Orchestrate multi-round adversarial debate between Analyst and Critic.
     
@@ -562,7 +566,7 @@ def run_debate_loop(
         stagnation_threshold: Delta below which is stagnation
         
     Returns:
-        DebateResult with final state and trajectory
+        LocalDebateResult with final state and trajectory
     """
     print_header("EPIC 4: MULTI-TURN ADVERSARIAL DEBATE (Max 3 Rounds)")
     
@@ -798,7 +802,7 @@ def run_debate_loop(
     trajectory_str = " → ".join([f"R{m.round_number}:{m.gap:.0f}" for m in trajectory])
     print(f"     {trajectory_str}")
     
-    return DebateResult(
+    return LocalDebateResult(
         final_hypotheses=hypothesis_entries,
         final_attacks=attack_entries,
         llm_hypotheses=current_hypotheses,
@@ -817,7 +821,7 @@ def run_debate_loop(
 # ═══════════════════════════════════════════════════════════════════════════════
 
 def resolve_debate(
-    debate_result: DebateResult,
+    debate_result: LocalDebateResult,
     facts: list,
     run_id: str,
     event_store: InMemoryEventStore,
@@ -901,7 +905,7 @@ def generate_judge_decision(
     resolution_data: dict,
     run_id: str,
     llm: FinanceAgentLLM,
-    debate_result: DebateResult = None
+    debate_result: LocalDebateResult = None
 ):
     print_header("EPIC 6: JUDGE - EXECUTIVE SUMMARY GENERATION")
     
@@ -1066,7 +1070,8 @@ def generate_report(
     resolution_data: dict,
     decision,
     timeline,
-    debate_result: DebateResult = None
+    debate_result: LocalDebateResult = None,
+    scoring_result: ScoringResult = None,
 ) -> str:
     """Generate a markdown report of the pipeline execution."""
     
@@ -1125,6 +1130,8 @@ def generate_report(
 {decision.bear_thesis}
 
 {trajectory_section}
+
+{scoring_result.to_markdown() if scoring_result else ""}
 
 ## Financial Facts (Input Metrics)
 
@@ -1396,6 +1403,27 @@ def run_analysis_for_file(input_data: Union[str, dict], analysis_type: str, llm:
     violations = apply_policy_enforcement(hypotheses)
     feedback_store = record_outcome_feedback(hypotheses)
     
+    # Compute deterministic scores
+    print_header("DETERMINISTIC SCORING")
+    facts_dict = {f.payload.key: f.payload.value for f in facts}
+    
+    scorers = {
+        "debt": DebtScorer,
+        "liquidity": LiquidityScorer,
+        "qoe": QoEScorer,
+        "asset": AssetScorer,
+    }
+    scorer = scorers[analysis_type]()
+    scoring_result = scorer.score(facts_dict)
+    
+    print(f"\n  📊 DETERMINISTIC SCORE:")
+    print(f"     ├─ Overall: {scoring_result.composite_score:.1f}/100")
+    print(f"     └─ Grade: {scoring_result.grade.value}")
+    print(f"\n  📈 DIMENSION BREAKDOWN:")
+    for dim in scoring_result.dimensions:
+        dim_grade = scoring_result._get_grade(dim.score)
+        print(f"     ├─ {dim.name}: {dim.score:.1f} ({dim_grade.value}) [{dim.weight:.0%}]")
+    
     # Generate and save markdown report
     print_header("GENERATING MARKDOWN REPORT")
     
@@ -1411,7 +1439,8 @@ def run_analysis_for_file(input_data: Union[str, dict], analysis_type: str, llm:
         resolution_data=resolution_data,
         decision=decision,
         timeline=timeline,
-        debate_result=debate_result
+        debate_result=debate_result,
+        scoring_result=scoring_result,
     )
     
     # Prepare report document for storage

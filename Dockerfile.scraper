@@ -1,34 +1,11 @@
-# Scraper Lambda - Optimized for size
-# Multi-stage build to minimize final image
+# Scraper Lambda - Playwright Version (Lightweight)
+# Much smaller than Selenium + Chrome
 
-# Stage 1: Builder for Chrome and dependencies
-FROM python:3.11-slim AS builder
-
-WORKDIR /build
-
-# Install Chrome and ChromeDriver in builder stage
-RUN apt-get update && \
-    apt-get install -y --no-install-recommends wget unzip ca-certificates && \
-    # Download Chrome headless-shell (lightweight)
-    wget -q https://storage.googleapis.com/chrome-for-testing-public/131.0.6778.85/linux64/chrome-headless-shell-linux64.zip && \
-    unzip chrome-headless-shell-linux64.zip && \
-    mv chrome-headless-shell-linux64 chrome && \
-    # Download ChromeDriver
-    wget -q https://storage.googleapis.com/chrome-for-testing-public/131.0.6778.85/linux64/chromedriver-linux64.zip && \
-    unzip chromedriver-linux64.zip && \
-    mv chromedriver-linux64/chromedriver . && \
-    rm -rf *.zip chromedriver-linux64
-
-# Install Python packages to a specific directory
-COPY requirements.scraper.txt .
-RUN pip install --no-cache-dir --target=/build/python-packages -r requirements.scraper.txt awslambdaric
-
-# Stage 2: Final slim image
 FROM python:3.11-slim
 
 WORKDIR /var/task
 
-# Install ONLY essential Chrome runtime dependencies (minimal set)
+# Install Playwright system dependencies (minimal set)
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
     libnss3 \
@@ -46,33 +23,34 @@ RUN apt-get update && \
     libasound2 \
     libpango-1.0-0 \
     libcairo2 \
+    libatspi2.0-0 \
+    libxshmfence1 \
     curl && \
-    # Download RIE
-    curl -sL -o /usr/local/bin/aws-lambda-rie https://github.com/aws/aws-lambda-runtime-interface-emulator/releases/latest/download/aws-lambda-rie && \
+    # Download Lambda RIE
+    curl -sL -o /usr/local/bin/aws-lambda-rie \
+    https://github.com/aws/aws-lambda-runtime-interface-emulator/releases/latest/download/aws-lambda-rie && \
     chmod +x /usr/local/bin/aws-lambda-rie && \
     # Cleanup
     apt-get remove -y curl && \
     apt-get autoremove -y && \
     apt-get clean && \
-    rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*
+    rm -rf /var/lib/apt/lists/* /tmp/*
 
-# Copy Chrome and ChromeDriver from builder
-COPY --from=builder /build/chrome /opt/chrome
-COPY --from=builder /build/chromedriver /opt/chromedriver
-RUN chmod +x /opt/chrome/chrome-headless-shell /opt/chromedriver
+# Copy and install Python dependencies
+COPY requirements.scraper.txt ./requirements.txt
+RUN pip install --no-cache-dir --upgrade pip && \
+    pip install --no-cache-dir awslambdaric && \
+    pip install --no-cache-dir -r requirements.txt && \
+    # Install Playwright browsers (chromium only, ~150MB)
+    playwright install chromium --with-deps && \
+    rm -rf /root/.cache
 
-# Copy Python packages from builder
-COPY --from=builder /build/python-packages /var/task/packages
-ENV PYTHONPATH=/var/task/packages
+# Copy application files
+COPY WebScraperPlaywright.py ./WebScraper.py
+COPY DataPipeline_MongoDB.py .
+COPY scraper_lambda_handler.py .
 
-# Set Chrome environment variables
-ENV CHROME_BIN=/opt/chrome/chrome-headless-shell
-ENV CHROMEDRIVER_PATH=/opt/chromedriver
-
-# Copy only required application files
-COPY WebScraper.py DataPipeline_MongoDB.py scraper_lambda_handler.py ./
-
-# Create entrypoint script
+# Create entrypoint
 RUN printf '#!/bin/bash\n\
     if [ -z "$AWS_LAMBDA_RUNTIME_API" ]; then\n\
     exec /usr/local/bin/aws-lambda-rie python -m awslambdaric scraper_lambda_handler.handler\n\

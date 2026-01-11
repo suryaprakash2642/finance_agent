@@ -6,6 +6,7 @@ Endpoints:
 - GET /health - Health check
 
 Deploy as container image to AWS Lambda.
+Uses Playwright for efficient browser automation.
 """
 
 import os

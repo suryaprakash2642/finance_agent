@@ -1,8 +1,8 @@
-# Scraper Lambda Dependencies
-# Separate from main finance agent requirements
+# Scraper Lambda Dependencies - Playwright Version
+# Much lighter than Selenium + Chrome
 
-# Web scraping
-selenium>=4.15.0
+# Web scraping - Playwright (includes browser binaries)
+playwright>=1.40.0
 beautifulsoup4>=4.12.0
 lxml>=4.9.0
 

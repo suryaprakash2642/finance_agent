@@ -13,7 +13,7 @@ import tempfile
 from typing import Any, Dict, List, Optional, Union
 from uuid import uuid4
 
-from fastapi import FastAPI, HTTPException, BackgroundTasks
+from fastapi import FastAPI, HTTPException, BackgroundTasks, APIRouter
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
@@ -36,33 +36,13 @@ from mongodb_connections import get_company_data, save_analysis_report
 from src.blackboard import InMemoryEventStore
 from src.blackboard.llm_client import FinanceAgentLLM
 from configs import base_config
-from mongo_api_server import router
-
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
 # FASTAPI APP
 # ═══════════════════════════════════════════════════════════════════════════════
 
-agent_router = FastAPI(
-    tags="agent"
-)
-app = FastAPI(
-    title="Finance AgentV2 API",
-    description="Multi-agent financial analysis pipeline with parallel execution",
-    version="2.0.0")
-
-app.include_router(router)
-app.include_router(agent_router)
-
-# Add CORS middleware
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],  # Allow all origins
-    allow_credentials=True,
-    allow_methods=["*"],  # Allow all HTTP methods
-    allow_headers=["*"],  # Allow all headers
-)
+agent_router = APIRouter(prefix="/agent", tags=["agent"])
 
 # Thread pool for running blocking analysis tasks
 executor = ThreadPoolExecutor(max_workers=4)
@@ -458,10 +438,3 @@ async def analyze_single(analysis_type: str, request: AnalysisRequest):
     return result
 
 
-# ═══════════════════════════════════════════════════════════════════════════════
-# MAIN ENTRY POINT
-# ═══════════════════════════════════════════════════════════════════════════════
-
-if __name__ == "__main__":
-    import uvicorn
-    uvicorn.run(app, host="0.0.0.0", port=8000)

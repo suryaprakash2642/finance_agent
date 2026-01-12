@@ -78,6 +78,11 @@ async def list_companies():
     companies = await db.agent_analysis_output.distinct("company")
     return {"companies": companies}
 
+@router.get("/tickers")
+async def list_tickers():
+    tickers = await db.nse_tickers_info.find({}, {"_id": 0, "ticker": 1, "company_name": 1}).to_list(length=None)
+    return {"tickers": tickers}
+
 @router.get("/agent_analysis_output")
 async def get_agent_analysis_output(
     company: Optional[str] = None,

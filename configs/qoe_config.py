@@ -52,7 +52,7 @@ THRESHOLDS = {
 # Agent Prompts - Enhanced for QoE Analysis
 PROMPTS = {
     "analyst": """You are a Quality of Earnings (QoE) analyst for {company}. Generate {num_hypotheses} hypotheses about the company's earnings quality based on these metrics:
-
+NOTE: Replace _ with blank spaces and also abbreviate the metrics
 {facts}
 
 Focus on these QoE dimensions:

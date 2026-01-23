@@ -62,7 +62,7 @@ THRESHOLDS = {
 # LLM Prompts for Liquidity Analysis
 PROMPTS = {
     "analyst": """You are a liquidity analyst for {company}. Generate {num_hypotheses} hypotheses about the company's short-term liquidity position and cash flow adequacy based on these metrics:
-
+NOTE: Replace _ with blank spaces and also abbreviate the metrics
 {facts}
 
 Focus on:

@@ -952,13 +952,54 @@ def generate_judge_decision(
     
     print(f"\n  📉 BEAR THESIS (LLM-Generated):")
     print(f"     {bear_thesis[:100]}...")
-    
+
+    # ─────────────────────────────────────────────────────────────────────────
+    # COMPUTE CONSENSUS SCORE FROM DEBATE TRAJECTORY
+    # Story 4.4: Consensus Scoring (A2)
+    # ─────────────────────────────────────────────────────────────────────────
+    if debate_result and debate_result.trajectory:
+        last_round = debate_result.trajectory[-1]
+        avg_confidence = (last_round.analyst_confidence + last_round.critic_confidence) / 2
+
+        # Base 50 + convergence bonus (up to 30) + confidence bonus (up to 20)
+        convergence_bonus = (1 - min(debate_result.final_gap / 100, 1.0)) * 30
+        confidence_bonus = avg_confidence * 20
+        composite_score = min(100, max(0, 50 + convergence_bonus + confidence_bonus))
+
+        # CONSENSUS: Gap < 10, WEIGHTED: Gap 10-30, UNRESOLVED: Gap > 30
+        if debate_result.final_gap < 10:
+            consensus_state = ConsensusState.CONSENSUS
+        elif debate_result.final_gap <= 30:
+            consensus_state = ConsensusState.WEIGHTED
+        else:
+            consensus_state = ConsensusState.UNRESOLVED
+
+        composite_confidence = avg_confidence
+        manual_review = debate_result.final_gap > 30
+
+        print(f"\n  📊 COMPUTED CONSENSUS SCORES:")
+        print(f"     ├─ Avg Confidence: {avg_confidence:.2f}")
+        print(f"     ├─ Convergence Bonus: +{convergence_bonus:.1f}")
+        print(f"     ├─ Confidence Bonus: +{confidence_bonus:.1f}")
+        print(f"     ├─ Composite Score: {composite_score:.1f}")
+        print(f"     └─ Consensus State: {consensus_state.value}")
+    else:
+        composite_score = 50.0
+        consensus_state = ConsensusState.UNRESOLVED
+        composite_confidence = 0.5
+        manual_review = True
+        print(f"\n  ⚠️ No debate trajectory - using default scores")
+
     builder = JudgeDecisionBuilder(
         run_id=run_id,
         facts=facts_dict,
         resolved_items=resolution.payload.resolved_items,
         unresolved_items=resolution.payload.unresolved_items,
         sector="Technology",
+        computed_score=composite_score,
+        computed_confidence=composite_confidence,
+        computed_state=consensus_state,
+        computed_manual_review=manual_review,
     )
     
     ks_gen = KillSwitchGenerator()
@@ -1559,10 +1600,11 @@ def main():
     # Initialize LLM client
     print_header("INITIALIZING LLM CLIENT")
     try:
-        # User requested to use OpenRouter ONLY (ignoring Azure keys if present)
-        llm = FinanceAgentLLM(use_azure=False)
+        # Auto-detect Azure vs OpenRouter based on env vars
+        llm = FinanceAgentLLM(use_azure=None)
         print(f"  ✅ LLM Client initialized")
-        print(f"     Model: {llm.client.model}")
+        print(f"     Analyst model: {llm.analyst_client.model}")
+        print(f"     Critic model: {llm.critic_client.model}")
     except Exception as e:
         print(f"  ❌ LLM Client failed: {e}")
         llm = None

@@ -346,13 +346,21 @@ def compute_qoe_trends(years_data: List[Dict[str, Any]]) -> Dict[str, Any]:
     # ============================================================================
     # CREATE LLM SUMMARY
     # ============================================================================
-    
+
+    def fmt(value, fmt_str):
+        if value is None:
+            return "N/A"
+        try:
+            return format(value, fmt_str)
+        except (TypeError, ValueError):
+            return "N/A"
+
     trends["llm_summary"] = f"""
 Quality of Earnings Analysis ({trends['analysis_period']['start_year']}-{trends['analysis_period']['end_year']}):
-- Revenue Growth: {trends['revenue_growth_trend']['direction']} ({trends['revenue_growth_trend'].get('cagr', 0):.1f}% CAGR, {trends['revenue_growth_trend']['consistency']})
-- EBITDA Margin: {trends['ebitda_margin_trend']['direction']} ({trends['ebitda_margin_trend']['start_value']:.2%} → {trends['ebitda_margin_trend']['end_value']:.2%})
-- Net Profit Margin: {trends['net_margin_trend']['direction']} ({trends['net_margin_trend']['start_value']:.2%} → {trends['net_margin_trend']['end_value']:.2%})
-- CFO/Net Profit: {trends['cfo_np_divergence_trend']['alignment']} alignment ({cfo_np_ratio_series[-1]:.2f}x)
+- Revenue Growth: {trends['revenue_growth_trend']['direction']} ({fmt(trends['revenue_growth_trend'].get('cagr', 0), '.1f')}% CAGR, {trends['revenue_growth_trend']['consistency']})
+- EBITDA Margin: {trends['ebitda_margin_trend']['direction']} ({fmt(trends['ebitda_margin_trend'].get('start_value'), '.2%')} → {fmt(trends['ebitda_margin_trend'].get('end_value'), '.2%')})
+- Net Profit Margin: {trends['net_margin_trend']['direction']} ({fmt(trends['net_margin_trend'].get('start_value'), '.2%')} → {fmt(trends['net_margin_trend'].get('end_value'), '.2%')})
+- CFO/Net Profit: {trends['cfo_np_divergence_trend']['alignment']} alignment ({fmt(cfo_np_ratio_series[-1], '.2f')}x)
 - Accruals Quality: {trends['accruals_ratio_trend']['quality']} (ratio: {accruals_ratio_series[-1]:.2%})
 - Other Income Dependence: {trends['other_income_dependence_trend']['dependence']} ({other_income_pbt_series[-1]:.1%} of PBT)
 - RPT Share: {trends['rpt_share_trend']['concern']} concern ({rpt_share_series[-1]:.1%} of revenue)

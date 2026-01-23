@@ -334,15 +334,23 @@ def compute_asset_trends(years_data: List[Dict[str, Any]]) -> Dict[str, Any]:
     # CREATE LLM SUMMARY
     # ============================================================================
     
+    def fmt(value, fmt_str):
+        if value is None:
+            return "N/A"
+        try:
+            return format(value, fmt_str)
+        except (TypeError, ValueError):
+            return "N/A"
+
     trends["llm_summary"] = f"""
 Asset Quality Analysis ({trends['analysis_period']['start_year']}-{trends['analysis_period']['end_year']}):
-- Total Asset Growth: {trends['total_asset_growth_trend']['direction']} ({trends['total_asset_growth_trend'].get('cagr', 0):.1f}% CAGR)
-- Fixed Asset Growth: {trends['fixed_asset_growth_trend']['direction']} ({trends['fixed_asset_growth_trend'].get('cagr', 0):.1f}% CAGR)
-- Intangible Share: {trends['intangible_share_trend']['concern']} concern ({intangible_share_series[-1]:.1%} of total)
-- Asset Turnover: {trends['asset_turnover_trend']['efficiency']} ({asset_turnover_series[0]:.2f}x → {asset_turnover_series[-1]:.2f}x)
-- Receivables Intensity: {trends['receivables_intensity_trend']['quality']} ({receivables_intensity_series[-1]:.1%} of revenue)
+- Total Asset Growth: {trends['total_asset_growth_trend']['direction']} ({fmt(trends['total_asset_growth_trend'].get('cagr', 0), '.1f')}% CAGR)
+- Fixed Asset Growth: {trends['fixed_asset_growth_trend']['direction']} ({fmt(trends['fixed_asset_growth_trend'].get('cagr', 0), '.1f')}% CAGR)
+- Intangible Share: {trends['intangible_share_trend']['concern']} concern ({fmt(intangible_share_series[-1], '.1%')} of total)
+- Asset Turnover: {trends['asset_turnover_trend']['efficiency']} ({fmt(asset_turnover_series[0], '.2f')}x → {fmt(asset_turnover_series[-1], '.2f')}x)
+- Receivables Intensity: {trends['receivables_intensity_trend']['quality']} ({fmt(receivables_intensity_series[-1], '.1%')} of revenue)
 - Asset vs Revenue Growth: {'Aggressive' if trends['asset_revenue_divergence_trend']['aggressive'] else 'Balanced'}
-- CFO/Assets: {cfo_to_assets_series[-1]:.1%}
+- CFO/Assets: {fmt(cfo_to_assets_series[-1], '.1%')}
 - RPT Receivables Risk: {trends['rpt_receivables_trend']['risk']}
 - Asset Quality Score: {trends['asset_quality_score'].upper()}
 - Key Signals: {', '.join(signals) if signals else 'None'}

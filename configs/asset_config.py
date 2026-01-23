@@ -52,6 +52,7 @@ THRESHOLDS = {
 # LLM Prompts for Asset Quality Analysis
 PROMPTS = {
     "analyst": """You are an Asset Quality analyst for {company}. Generate {num_hypotheses} hypotheses about the company's asset quality based on these metrics:
+NOTE: Replace _ with blank spaces and also abbreviate the metrics
 
 {facts}
 

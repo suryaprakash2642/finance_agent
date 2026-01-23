@@ -35,6 +35,7 @@ THRESHOLDS = {
 # Agent Prompts
 PROMPTS = {
     "analyst": """You are a financial debt analyst for {company}. Generate {num_hypotheses} hypotheses about the company's debt risk and leverage profile based on these financial metrics:
+NOTE: Replace _ with blank spaces and also abbreviate the metrics
 
 {metrics}
 
@@ -43,6 +44,7 @@ For each hypothesis, provide:
 2. Confidence level (0-1) based on the strength of evidence
 3. Specific evidence from the metrics
 4. Reasoning explaining your conclusion
+
 
 Focus on: debt ratios, interest coverage, cash flow adequacy, and leverage trends.
 

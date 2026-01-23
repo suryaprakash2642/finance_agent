@@ -73,7 +73,7 @@ class SingleAnalysisResult(BaseModel):
     analysis_type: str
     success: bool
     company: Optional[str] = None
-    score: Optional[int] = None
+    score: Optional[float] = None
     state: Optional[str] = None
     conviction: Optional[str] = None
     bull_thesis: Optional[str] = None
@@ -236,11 +236,11 @@ def run_single_analysis(
             "debate_result": to_safe_dict(debate_result),
             "report_content": report,
             "created_at": datetime.now(timezone.utc),
-            "facts": [to_safe_dict(f) for f in facts],
-            "hypotheses": [to_safe_dict(h) for h in debate_result.final_hypotheses],
-            "attacks": [to_safe_dict(a) for a in debate_result.final_attacks],
-            "decision_details": to_safe_dict(decision),
-            "timeline": [to_safe_dict(t) for t in timeline] if hasattr(timeline, '__iter__') else to_safe_dict(timeline)
+            # "facts": [to_safe_dict(f) for f in facts],
+            # "hypotheses": [to_safe_dict(h) for h in debate_result.final_hypotheses],
+            # "attacks": [to_safe_dict(a) for a in debate_result.final_attacks],
+            # "decision_details": to_safe_dict(decision),
+            # "timeline": [to_safe_dict(t) for t in timeline] if hasattr(timeline, '__iter__') else to_safe_dict(timeline)
         }
         
         # Save report to MongoDB
@@ -324,7 +324,7 @@ async def analyze_all_parallel(request: AnalysisRequest):
     
     # Initialize LLM client
     try:
-        llm = FinanceAgentLLM(use_azure=False)
+        llm = FinanceAgentLLM(use_azure=None)  # Auto-detect based on env vars
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to initialize LLM client: {e}")
     
@@ -421,7 +421,7 @@ async def analyze_single(analysis_type: str, request: AnalysisRequest):
     
     # Initialize LLM
     try:
-        llm = FinanceAgentLLM(use_azure=False)
+        llm = FinanceAgentLLM(use_azure=None)  # Auto-detect based on env vars
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to initialize LLM: {e}")
     
